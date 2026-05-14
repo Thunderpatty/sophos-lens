@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sophos Lens — Trend & Multi-Role Analytics</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #070b16;
+    --bg2: #0d1424;
+    --card: #121b30;
+    --card2: #16213a;
+    --line: #1f2c47;
+    --txt: #e8eef9;
+    --muted: #8595b4;
+    --accent: #2bb0ff;
+    --accent2: #6f6bff;
+    --crit: #ff4d6d;
+    --high: #ff8a3d;
+    --med: #ffd23d;
+    --low: #43d9a3;
+    --good: #43d9a3;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 80% -10%, #16264a 0%, var(--bg) 55%) fixed;
+    color: var(--txt);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    padding-bottom: 60px;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 1380px; margin: 0 auto; padding: 0 24px; }
+
+  /* header */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 26px 24px 18px; max-width: 1380px; margin: 0 auto; flex-wrap: wrap; gap: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 46px; height: 46px; border-radius: 13px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: grid; place-items: center; font-weight: 800; font-size: 22px; color: #061021;
+    box-shadow: 0 8px 30px rgba(43,176,255,.35);
+  }
+  .brand h1 { font-size: 22px; letter-spacing: .5px; }
+  .brand h1 span { color: var(--accent); }
+  .brand .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .hmeta { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .pill {
+    background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+    padding: 7px 14px; font-size: 12px; color: var(--muted);
+  }
+  .pill b { color: var(--txt); }
+  .livedot { width: 8px; height: 8px; border-radius: 50%; background: var(--good);
+    display: inline-block; margin-right: 6px; box-shadow: 0 0 8px var(--good); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+  button.refresh {
+    background: var(--card); border: 1px solid var(--line); color: var(--txt);
+    padding: 8px 16px; border-radius: 10px; cursor: pointer; font-size: 13px;
+  }
+  button.refresh:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* lens switcher */
+  .lens-switch {
+    display: flex; gap: 10px; max-width: 1380px; margin: 8px auto 22px; padding: 0 24px;
+  }
+  .lens-tab {
+    flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 18px 22px; cursor: pointer; transition: .18s; position: relative; overflow: hidden;
+  }
+  .lens-tab:hover { border-color: #2f4673; transform: translateY(-2px); }
+  .lens-tab.active {
+    border-color: var(--accent);
+    background: linear-gradient(135deg, rgba(43,176,255,.16), rgba(111,107,255,.10));
+    box-shadow: 0 12px 40px rgba(43,176,255,.18);
+  }
+  .lens-tab .icon { font-size: 24px; }
+  .lens-tab .lt-title { font-size: 17px; font-weight: 700; margin: 6px 0 3px; }
+  .lens-tab .lt-desc { font-size: 12.5px; color: var(--muted); }
+  .lens-tab .lt-score {
+    position: absolute; top: 14px; right: 16px; font-size: 11px; color: var(--accent);
+    border: 1px solid var(--accent); border-radius: 999px; padding: 2px 9px;
+  }
+
+  /* generic cards / grid */
+  .grid { display: grid; gap: 16px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px;
+  }
+  .card h3 { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .card .csub { color: var(--muted); font-size: 12px; margin-bottom: 14px; }
+
+  /* headline banner */
+  .headline {
+    background: linear-gradient(135deg, rgba(43,176,255,.14), rgba(111,107,255,.08));
+    border: 1px solid #2a4a78; border-radius: 16px; padding: 18px 22px; margin-bottom: 16px;
+    display: flex; align-items: center; gap: 14px; font-size: 15px;
+  }
+  .headline .big { font-size: 24px; }
+
+  /* stat tiles */
+  .stat-row { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 14px; margin-bottom: 16px; }
+  .stat {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px;
+  }
+  .stat .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+  .stat .value { font-size: 30px; font-weight: 800; margin-top: 6px; }
+  .stat .value.alert { color: var(--crit); }
+  .stat .trend { font-size: 12px; margin-top: 4px; }
+  .trend.up { color: var(--crit); }
+  .trend.down { color: var(--good); }
+  .trend.flat, .trend.new { color: var(--muted); }
+
+  /* what changed */
+  .change-list { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow:auto; }
+  .change {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px;
+  }
+  .change .cl { font-size: 13px; }
+  .change .cv { font-size: 12px; color: var(--muted); }
+  .chg-badge { font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+  .chg-up { background: rgba(255,77,109,.15); color: var(--crit); }
+  .chg-down { background: rgba(67,217,163,.15); color: var(--good); }
+  .chg-flat, .chg-new { background: rgba(133,149,180,.15); color: var(--muted); }
+
+  /* bars */
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+  .bar-row .bl { font-size: 12.5px; width: 190px; flex-shrink: 0; color: var(--txt);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { flex: 1; background: var(--bg2); border-radius: 6px; height: 16px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 6px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent)); }
+  .bar-row .bn { font-size: 12px; color: var(--muted); width: 38px; text-align: right; }
+
+  /* role selector */
+  .role-select { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 18px; }
+  .role-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; cursor: pointer; transition: .16s;
+  }
+  .role-card:hover { border-color: #2f4673; }
+  .role-card.active { border-color: var(--accent2);
+    background: linear-gradient(135deg, rgba(111,107,255,.18), rgba(43,176,255,.06)); }
+  .role-card .rc-icon { font-size: 22px; }
+  .role-card .rc-title { font-weight: 700; font-size: 15px; margin: 6px 0 2px; }
+  .role-card .rc-tag { color: var(--muted); font-size: 11.5px; }
+
+  /* recommendations */
+  .recs { display: flex; flex-direction: column; gap: 10px; }
+  .rec {
+    display: flex; gap: 12px; align-items: flex-start;
+    background: linear-gradient(135deg, rgba(43,176,255,.10), rgba(111,107,255,.05));
+    border: 1px solid #2a4a78; border-radius: 12px; padding: 13px 16px; font-size: 13.5px; line-height: 1.5;
+  }
+  .rec .rn {
+    flex-shrink: 0; width: 24px; height: 24px; border-radius: 7px;
+    background: linear-gradient(135deg,var(--accent),var(--accent2));
+    color: #061021; font-weight: 800; display: grid; place-items: center; font-size: 13px;
+  }
+
+  /* tables */
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; padding: 7px 8px;
+    border-bottom: 1px solid var(--line); text-transform: uppercase; font-size: 10.5px; letter-spacing: .4px; }
+  td { padding: 8px; border-bottom: 1px solid var(--bg2); }
+  tr:last-child td { border-bottom: none; }
+  .sev { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; text-transform: uppercase; }
+  .sev-critical { background: rgba(255,77,109,.16); color: var(--crit); }
+  .sev-high { background: rgba(255,138,61,.16); color: var(--high); }
+  .sev-medium { background: rgba(255,210,61,.14); color: var(--med); }
+  .sev-low { background: rgba(67,217,163,.14); color: var(--low); }
+  .sev-unknown { background: rgba(133,149,180,.14); color: var(--muted); }
+
+  .chart-box { position: relative; height: 300px; }
+  .chart-box.tall { height: 340px; }
+  .two-col { grid-template-columns: 1fr 1fr; }
+  .three-col { grid-template-columns: repeat(3,1fr); }
+  .hide { display: none !important; }
+  .loading { text-align: center; padding: 80px; color: var(--muted); }
+  .err { background: rgba(255,77,109,.1); border: 1px solid var(--crit); color: #ffb3c0;
+    border-radius: 12px; padding: 16px; margin: 20px 0; }
+  footer { text-align: center; color: var(--muted); font-size: 11.5px; margin-top: 34px; }
+  @media (max-width: 900px) {
+    .two-col, .three-col, .role-select { grid-template-columns: 1fr; }
+    .lens-switch { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">SL</div>
+    <div>
+      <h1>SOPHOS&nbsp;<span>LENS</span></h1>
+      <div class="sub">Trend Analysis &amp; Multi-Role Intelligence — live from Sophos Central</div>
+    </div>
+  </div>
+  <div class="hmeta">
+    <div class="pill" id="tenantPill">tenant —</div>
+    <div class="pill"><span class="livedot"></span><b id="updatedAt">loading…</b></div>
+    <button class="refresh" id="refreshBtn">↻ Refresh</button>
+  </div>
+</header>
+
+<div class="lens-switch">
+  <div class="lens-tab active" data-lens="trend">
+    <div class="lt-score">Lens 1</div>
+    <div class="icon">📈</div>
+    <div class="lt-title">Trend Analysis</div>
+    <div class="lt-desc">Type history and what changed over time — case volume, severity, MITRE tactics, detection rules.</div>
+  </div>
+  <div class="lens-tab" data-lens="role">
+    <div class="lt-score">Lens 2</div>
+    <div class="icon">🎭</div>
+    <div class="lt-title">Multi-Role Lens</div>
+    <div class="lt-desc">Same data, three jobs — SOC Analyst, CISO, and IT Admin each get role-specific KPIs and recommendations.</div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div id="loading" class="loading">Authenticating to Sophos Central and pulling tenant data…</div>
+  <div id="errbox" class="err hide"></div>
+
+  <!-- ===================== TREND LENS ===================== -->
+  <div id="lens-trend" class="hide">
+    <div class="headline">
+      <span class="big">📊</span>
+      <span id="trendHeadline">—</span>
+    </div>
+
+    <div class="stat-row" id="trendStats"></div>
+
+    <div class="grid two-col" style="margin-bottom:16px;">
+      <div class="card">
+        <h3>Case Volume Over Time — by Severity</h3>
+        <div class="csub">Daily new cases, stacked by severity. The shape <em>is</em> the trend.</div>
+        <div class="chart-box tall"><canvas id="chartSeverity"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>What Changed — last 7 days vs prior 7 days</h3>
+        <div class="csub">Biggest movers across every dimension. Red = rising, green = falling.</div>
+        <div class="change-list" id="whatChanged"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <h3>Type History — case types over time</h3>
+      <div class="csub">How the mix of case types shifts day to day.</div>
+      <div class="chart-box"><canvas id="chartType"></canvas></div>
+    </div>
+
+    <div class="grid three-col">
+      <div class="card">
+        <h3>MITRE ATT&CK Tactics</h3>
+        <div class="csub">Most-seen tactics across the window.</div>
+        <div id="mitreBars"></div>
+      </div>
+      <div class="card">
+        <h3>Detection Types</h3>
+        <div class="csub">What kind of detections open cases.</div>
+        <div id="detTypeBars"></div>
+      </div>
+      <div class="card">
+        <h3>Top Detection Rules</h3>
+        <div class="csub">Highest-frequency rules — tuning candidates.</div>
+        <div id="ruleBars"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== ROLE LENS ===================== -->
+  <div id="lens-role" class="hide">
+    <div class="role-select" id="roleSelect">
+      <div class="role-card active" data-role="soc">
+        <div class="rc-icon">🛡️</div>
+        <div class="rc-title">SOC Analyst</div>
+        <div class="rc-tag">Triage queue &amp; detection signal</div>
+      </div>
+      <div class="role-card" data-role="ciso">
+        <div class="rc-icon">📋</div>
+        <div class="rc-title">CISO / Executive</div>
+        <div class="rc-tag">Posture, risk direction &amp; investment</div>
+      </div>
+      <div class="role-card" data-role="admin">
+        <div class="rc-icon">🔧</div>
+        <div class="rc-title">IT Admin</div>
+        <div class="rc-tag">Device hygiene &amp; config drift</div>
+      </div>
+    </div>
+
+    <div class="headline">
+      <span class="big" id="roleIcon">🛡️</span>
+      <span><b id="roleTitle">—</b> — <span id="roleTagline" style="color:var(--muted)"></span></span>
+    </div>
+
+    <div class="stat-row" id="roleStats"></div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <h3>⭐ Role-Specific Recommendations</h3>
+      <div class="csub">Generated from this tenant's live data — tailored to what this role acts on.</div>
+      <div class="recs" id="roleRecs"></div>
+    </div>
+
+    <div class="grid two-col" id="roleDetail"></div>
+  </div>
+
+  <footer>
+    Sophos Lens · read-only · data cached server-side and auto-refreshed ·
+    built to showcase Sophos Central API depth
+  </footer>
+</div>
+
+<script>
+const FMT = new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short'});
+let DATA = null, charts = {};
+
+const SEV_COLOR = {critical:'#ff4d6d',high:'#ff8a3d',medium:'#ffd23d',low:'#43d9a3',unknown:'#8595b4'};
+const TYPE_PALETTE = ['#2bb0ff','#6f6bff','#43d9a3','#ffd23d','#ff8a3d','#ff4d6d','#9d7bff','#3ddbd9'];
+
+function el(id){ return document.getElementById(id); }
+
+function bars(containerId, pairs, color){
+  const c = el(containerId);
+  c.innerHTML = '';
+  if(!pairs || !pairs.length){ c.innerHTML = '<div class="csub">No data.</div>'; return; }
+  const max = Math.max(...pairs.map(p=>p[1])) || 1;
+  pairs.forEach(([label,n])=>{
+    const row = document.createElement('div');
+    row.className = 'bar-row';
+    row.innerHTML = `<div class="bl" title="${label}">${label}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(n/max*100).toFixed(1)}%${color?';background:'+color:''}"></div></div>
+      <div class="bn">${n}</div>`;
+    c.appendChild(row);
+  });
+}
+
+/* ---------------- TREND LENS ---------------- */
+function renderTrend(){
+  const t = DATA.trends;
+  el('trendHeadline').textContent = t.headline;
+
+  const w = t.window;
+  const arrow = w.direction==='up'?'▲':w.direction==='down'?'▼':'■';
+  const stats = [
+    {label:'Cases in window', value:t.total_cases_window, sub:`last ${t.history_days} days`},
+    {label:'Last 7 days', value:w.last7, sub:`${arrow} ${w.delta>=0?'+':''}${w.delta} vs prior 7d`, cls:w.direction},
+    {label:'Prior 7 days', value:w.prior7, sub:'baseline'},
+    {label:'Avg resolve time', value:(t.avg_resolve_hours!=null?t.avg_resolve_hours+'h':'—'), sub:'created → resolved'},
+  ];
+  el('trendStats').innerHTML = stats.map(s=>`
+    <div class="stat">
+      <div class="label">${s.label}</div>
+      <div class="value">${s.value}</div>
+      <div class="trend ${s.cls||'flat'}">${s.sub}</div>
+    </div>`).join('');
+
+  // severity stacked area
+  const sev = t.series.by_severity;
+  drawChart('chartSeverity','line',{
+    labels: t.series.labels,
+    datasets: ['critical','high','medium','low'].map(s=>({
+      label: s, data: sev[s]||[],
+      borderColor: SEV_COLOR[s], backgroundColor: SEV_COLOR[s]+'55',
+      fill:true, tension:.3, pointRadius:0, borderWidth:2
+    }))
+  }, true);
+
+  // type history
+  const ty = t.series.by_type;
+  drawChart('chartType','line',{
+    labels: t.series.labels,
+    datasets: Object.keys(ty).map((k,i)=>({
+      label:k, data:ty[k],
+      borderColor: TYPE_PALETTE[i%TYPE_PALETTE.length],
+      backgroundColor:'transparent', tension:.3, pointRadius:0, borderWidth:2
+    }))
+  }, false);
+
+  // what changed
+  const wc = el('whatChanged'); wc.innerHTML='';
+  if(!t.what_changed.length){ wc.innerHTML='<div class="csub">No comparable activity between the two windows.</div>'; }
+  t.what_changed.forEach(c=>{
+    const cls = c.direction==='up'?'chg-up':c.direction==='down'?'chg-down':c.direction==='new'?'chg-new':'chg-flat';
+    const sign = c.direction==='up'?'▲ +':c.direction==='down'?'▼ ':c.direction==='new'?'★ +':'■ ';
+    const d = document.createElement('div');
+    d.className='change';
+    d.innerHTML = `<div><div class="cl">${c.label}</div>
+      <div class="cv">${c.previous} → ${c.current}</div></div>
+      <div class="chg-badge ${cls}">${sign}${Math.abs(c.delta)}</div>`;
+    wc.appendChild(d);
+  });
+
+  bars('mitreBars', t.mitre_tactics, '#6f6bff');
+  bars('detTypeBars', t.detection_types, '#2bb0ff');
+  bars('ruleBars', t.detection_rules, '#43d9a3');
+}
+
+function drawChart(id, type, data, stacked){
+  if(charts[id]) charts[id].destroy();
+  charts[id] = new Chart(el(id), {
+    type, data,
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{ legend:{labels:{color:'#8595b4',boxWidth:12,font:{size:11}}} },
+      scales:{
+        x:{ stacked:!!stacked, grid:{color:'#1f2c47'}, ticks:{color:'#8595b4',maxTicksLimit:12,font:{size:10}} },
+        y:{ stacked:!!stacked, grid:{color:'#1f2c47'}, ticks:{color:'#8595b4',font:{size:10}}, beginAtZero:true }
+      }
+    }
+  });
+}
+
+/* ---------------- ROLE LENS ---------------- */
+const ROLE_ICONS = {soc:'🛡️',ciso:'📋',admin:'🔧'};
+let CURRENT_ROLE = 'soc';
+
+function renderRole(role){
+  CURRENT_ROLE = role;
+  document.querySelectorAll('.role-card').forEach(c=>c.classList.toggle('active',c.dataset.role===role));
+  const r = DATA.roles[role];
+  el('roleIcon').textContent = ROLE_ICONS[role];
+  el('roleTitle').textContent = r.title;
+  el('roleTagline').textContent = r.tagline;
+
+  el('roleStats').innerHTML = r.kpis.map(k=>{
+    let trend = '';
+    if(k.trend){
+      const a = k.trend==='up'?'▲':k.trend==='down'?'▼':'■';
+      trend = `<div class="trend ${k.trend}">${a} ${k.trend_value>=0?'+':''}${k.trend_value} wk/wk</div>`;
+    }
+    return `<div class="stat">
+      <div class="label">${k.label}</div>
+      <div class="value ${k.alert?'alert':''}">${k.value}</div>
+      ${trend||'<div class="trend flat">&nbsp;</div>'}
+    </div>`;
+  }).join('');
+
+  el('roleRecs').innerHTML = r.recommendations.map((x,i)=>`
+    <div class="rec"><div class="rn">${i+1}</div><div>${x}</div></div>`).join('');
+
+  const detail = el('roleDetail');
+  detail.innerHTML = '';
+  if(role==='soc') renderSOC(r, detail);
+  if(role==='ciso') renderCISO(r, detail);
+  if(role==='admin') renderAdmin(r, detail);
+}
+
+function cardEl(title, sub, inner){
+  const d = document.createElement('div');
+  d.className='card';
+  d.innerHTML = `<h3>${title}</h3><div class="csub">${sub}</div>${inner}`;
+  return d;
+}
+function pairTable(pairs, h1, h2){
+  if(!pairs||!pairs.length) return '<div class="csub">No data.</div>';
+  return `<table><tr><th>${h1}</th><th>${h2}</th></tr>` +
+    pairs.map(([k,v])=>`<tr><td>${k}</td><td>${v}</td></tr>`).join('') + '</table>';
+}
+
+function renderSOC(r, detail){
+  // queue table
+  const q = r.queue.length ? `<table>
+    <tr><th>Severity</th><th>Case</th><th>Status</th><th>Opened</th></tr>` +
+    r.queue.map(c=>`<tr>
+      <td><span class="sev sev-${(c.severity||'unknown')}">${c.severity||'—'}</span></td>
+      <td>${c.name||c.id}</td>
+      <td>${c.status||'—'}</td>
+      <td>${c.createdAt?FMT.format(new Date(c.createdAt)):'—'}</td>
+    </tr>`).join('') + '</table>'
+    : '<div class="csub">No open critical/high cases — queue is clear.</div>';
+  detail.appendChild(cardEl('🚨 Priority Queue — open critical / high', 'Work these first; sorted newest-first.', q));
+
+  const inner = '<div id="socMitre"></div>';
+  const c2 = cardEl('Top MITRE Tactics (7d)','What attackers are doing this week.', inner);
+  detail.appendChild(c2);
+  bars('socMitre', r.tables.top_mitre_tactics_7d, '#6f6bff');
+
+  detail.appendChild(cardEl('Top Detection Rules (7d)','Frequency — tuning &amp; playbook candidates.',
+    pairTable(r.tables.top_detection_rules_7d,'Rule','Count')));
+}
+
+function renderCISO(r, detail){
+  // severity mix donut
+  const inner1 = '<div class="chart-box" style="height:260px"><canvas id="cisoDonut"></canvas></div>';
+  detail.appendChild(cardEl('Severity Mix','Where risk concentrates across all cases in window.', inner1));
+  drawDonut('cisoDonut', r.severity_mix);
+
+  const p = r.posture;
+  const postureRows = [
+    ['Endpoints managed', p.endpoints],
+    ['MDR-managed endpoints', p.mdr_managed],
+    ['Firewalls', `${p.firewalls_connected} / ${p.firewalls} connected`],
+    ['Cloud security profiles', p.cloud_profiles],
+    ['Console administrators', p.admins],
+  ];
+  detail.appendChild(cardEl('Security Posture Snapshot','The numbers behind the coverage KPIs.',
+    `<table>${postureRows.map(([k,v])=>`<tr><td>${k}</td><td><b>${v}</b></td></tr>`).join('')}</table>`));
+}
+
+function renderAdmin(r, detail){
+  const inner = '<div id="adminHealth"></div>';
+  detail.appendChild(cardEl('Endpoint Health Breakdown','Agents not reporting "good" need attention.', inner));
+  bars('adminHealth', r.endpoint_health, '#43d9a3');
+
+  const cfg = r.config;
+  const cfgRows = [
+    ['Exploit-mitigation apps', cfg.exploit_mitigation_apps],
+    ['Endpoint policies', cfg.policies],
+    ['Endpoint groups', cfg.endpoint_groups],
+    ['Global blocked items', cfg.blocked_items],
+    ['Global allowed items', cfg.allowed_items],
+    ['Web-control local sites', cfg.web_control_local_sites],
+  ];
+  detail.appendChild(cardEl('Configuration Surface','Policy and exception inventory — review for drift.',
+    `<table>${cfgRows.map(([k,v])=>`<tr><td>${k}</td><td><b>${v}</b></td></tr>`).join('')}</table>`));
+
+  // service issues + tamper, full width-ish
+  let svc = r.service_issues.length
+    ? `<table><tr><th>Host</th><th>Stopped services</th></tr>` +
+      r.service_issues.map(s=>`<tr><td>${s.hostname}</td><td style="color:var(--crit)">${s.down.join(', ')}</td></tr>`).join('') + '</table>'
+    : '<div class="csub">All Sophos services running across the fleet. ✔</div>';
+  detail.appendChild(cardEl('⚠️ Agent Service Issues','Stopped services = degraded protection.', svc));
+
+  let tamper = r.tamper_off_hosts.length
+    ? '<table><tr><th>Tamper protection OFF</th></tr>' +
+      r.tamper_off_hosts.map(h=>`<tr><td>${h}</td></tr>`).join('') + '</table>'
+    : '<div class="csub">Tamper protection enabled everywhere it is supported. ✔</div>';
+  const tcard = cardEl('Tamper Protection Gaps','Hosts where malware could disable the agent.', tamper);
+  detail.appendChild(tcard);
+}
+
+function drawDonut(id, mix){
+  if(charts[id]) charts[id].destroy();
+  charts[id] = new Chart(el(id), {
+    type:'doughnut',
+    data:{
+      labels: mix.map(m=>`${m.severity} (${m.pct}%)`),
+      datasets:[{ data: mix.map(m=>m.count),
+        backgroundColor: mix.map(m=>SEV_COLOR[m.severity]||'#8595b4'),
+        borderColor:'#121b30', borderWidth:3 }]
+    },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'right',labels:{color:'#8595b4',font:{size:11}}}}, cutout:'62%' }
+  });
+}
+
+/* ---------------- lens switching + load ---------------- */
+document.querySelectorAll('.lens-tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.lens-tab').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    const lens = tab.dataset.lens;
+    el('lens-trend').classList.toggle('hide', lens!=='trend');
+    el('lens-role').classList.toggle('hide', lens!=='role');
+  });
+});
+document.querySelectorAll('.role-card').forEach(c=>{
+  c.addEventListener('click',()=>renderRole(c.dataset.role));
+});
+el('refreshBtn').addEventListener('click', async ()=>{
+  el('refreshBtn').textContent='↻ refreshing…';
+  await fetch('/api/refresh');
+  await load();
+  el('refreshBtn').textContent='↻ Refresh';
+});
+
+async function load(){
+  try{
+    const res = await fetch('/api/data');
+    const c = await res.json();
+    if(c.status==='starting'){
+      el('updatedAt').textContent='warming up…';
+      setTimeout(load, 2500); return;
+    }
+    if(c.status==='error'){
+      el('loading').classList.add('hide');
+      el('errbox').classList.remove('hide');
+      el('errbox').textContent = 'Sophos API error: ' + (c.error||'unknown');
+      return;
+    }
+    DATA = c.payload;
+    el('loading').classList.add('hide');
+    el('errbox').classList.add('hide');
+    el('lens-trend').classList.remove('hide');
+    el('tenantPill').innerHTML = `tenant <b>${DATA.tenant.region.toUpperCase()}</b> · ${DATA.counts.cases_window} cases · ${DATA.counts.endpoints} endpoints · ${DATA.counts.firewalls} firewalls`;
+    el('updatedAt').textContent = 'updated ' + FMT.format(new Date(c.updated_at));
+    renderTrend();
+    renderRole(CURRENT_ROLE);
+  }catch(e){
+    el('updatedAt').textContent = 'load failed';
+    setTimeout(load, 4000);
+  }
+}
+load();
+</script>
+</body>
+</html>

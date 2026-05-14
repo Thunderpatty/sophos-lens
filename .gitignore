@@ -1,0 +1,19 @@
+# Secrets — never commit
+.env
+.env.local
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Runtime / working artifacts
+*.log
+discovery.json
+
+# Node (unused, kept for safety)
+node_modules/
+
+# OS / editor
+.DS_Store
+*.swp

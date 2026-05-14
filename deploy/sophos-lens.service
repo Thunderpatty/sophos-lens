@@ -1,0 +1,14 @@
+[Unit]
+Description=Sophos Lens — Trend & Multi-Role analytics webapp
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/sophos-lens
+ExecStart=%h/sophos-lens/.venv/bin/python %h/sophos-lens/app.py
+Restart=on-failure
+RestartSec=10
+Environment=PORT=4100
+
+[Install]
+WantedBy=default.target
